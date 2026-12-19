@@ -1,0 +1,3 @@
+/*
+  Permissions-Policy: bluetooth=(self "https://databot.us.com" "https://www.databot.us.com"), camera=(self "https://databot.us.com" "https://www.databot.us.com"), microphone=(self "https://databot.us.com" "https://www.databot.us.com"), autoplay=(self "https://databot.us.com" "https://www.databot.us.com")
+  Content-Security-Policy: frame-ancestors 'self' https://databot.us.com https://*.databot.us.com

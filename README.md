@@ -65,11 +65,11 @@ npm run build
 
 ## Deploying & Embedding on `databot.us.com`
 
-This project builds as a 100% static Vite bundle (`dist/`) with preconfigured headers in [`vercel.json`](./vercel.json) for both standalone subdomain hosting (`cryptid.databot.us.com`) and embedded iframe usage.
+This project builds as a 100% static Vite bundle (`dist/`) configured for **Cloudflare Workers Static Assets** via [`wrangler.jsonc`](./wrangler.jsonc) and [`public/_headers`](./public/_headers) for both standalone subdomain hosting (`cryptid.databot.us.com`) and embedded iframe usage.
 
-### Deploy to Vercel or Cloudflare Pages
-- **Build command**: `npm run build`
-- **Output directory**: `dist`
+### Deploy to Cloudflare Workers
+- **One-command deploy**: `npm run deploy:cloudflare` (`npm run build && npx wrangler deploy`)
+- **Cloudflare Git Integration**: Connect this repo in Cloudflare Dashboard → **Workers & Pages** → Build command `npm run build`, Deploy command `npx wrangler deploy`
 - **HTTPS required**: Web Bluetooth (`navigator.bluetooth`), webcam, and microphone require a secure HTTPS origin.
 
 ### Embed in `databot.us.com`
