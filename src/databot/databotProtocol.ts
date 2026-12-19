@@ -190,9 +190,9 @@ export const DATABOT_CHANNELS: ReadonlyArray<DatabotChannelSpec> = [
     hardwareKey: 'Ldist',
     unit: 'cm',
     decimals: 1,
-    defaultRange: [5, 85],
-    roomZeroSpan: 45,
-    hint: 'Hover your palm closer or farther like a theremin',
+    defaultRange: [4, 55],
+    roomZeroSpan: 35,
+    hint: 'Hover your palm within 55 cm over the ToF sensor to pet & comb fur',
   },
   {
     id: 'sound',

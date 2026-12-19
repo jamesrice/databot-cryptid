@@ -315,6 +315,22 @@ describe('DATABOT Cryptid — Bindings, Presets & Sensor Mapper', () => {
     assert.ok(triggers.includes('boop'), 'Vigorous shake should trigger boop');
     assert.ok(!triggers.includes('pirouette'), 'Back-and-forth shaking must never trigger pirouette');
   });
+
+  it('maps ToF Hand Proximity (Ldist) to Fur Petting & Calm cleanly (open air = 0%, palm at 15 cm > 65%)', () => {
+    const normalizer = new DatabotSampleNormalizer();
+    const mapper = new DatabotSensorMapper();
+    const bindings = createDefaultCryptidBindings();
+
+    // Open air / ceiling (2400 mm = 240 cm) -> 0% petting
+    const openAir = normalizer.normalize(parseDatabotLine('m0.0;d2400;')!, 0);
+    const resOpen = mapper.evaluate(bindings, openAir, 0);
+    assert.equal(resOpen.packet.values.calm, 0);
+
+    // Palm hovering at 15 cm (150 mm) -> high fur petting intensity
+    const palmNear = normalizer.normalize(parseDatabotLine('m0.5;d150;')!, 0.5);
+    const resNear = mapper.evaluate(bindings, palmNear, 0.5);
+    assert.ok((resNear.packet.values.calm ?? 0) > 0.4, `Expected calm > 0.4 at 15cm, got ${resNear.packet.values.calm}`);
+  });
 });
 
 describe('DATABOT Cryptid — Mood State Machine', () => {

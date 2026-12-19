@@ -58,7 +58,7 @@ export const CRYPTID_TARGETS: ReadonlyArray<CryptidBehaviorTarget> = [
   { id: 'aurora', label: 'Aurora Borealis', description: 'Magnetic field unfurls polar northern lights', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
   { id: 'uvGlow', label: 'Neon Green UVa Glow', description: 'UVa light triggers fluorescent neon-green fur', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
   { id: 'furColor', label: 'RGB Fur Color', description: 'RGB light sensor tints his entire fur coat live', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
-  { id: 'calm', label: 'Nurture Calm', description: 'Gentle hand proximity warms & soothes mood', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
+  { id: 'calm', label: 'Fur Petting & Calm', description: 'Hover hand over ToF distance sensor to comb & pet fur (tilt X/Y to aim)', kind: 'continuous', min: 0.0, max: 1.0, neutral: 0.0 },
   { id: 'boop', label: 'Playful Boop', description: 'Shake for a joyful nose boop & fur shake', kind: 'trigger', min: 0, max: 1, neutral: 0 },
 ];
 
@@ -79,7 +79,7 @@ const DEFAULT_CRYPTID_BINDINGS: ReadonlyArray<Omit<SensorBinding, 'id'>> = [
   { targetId: 'sweat', sensorId: 'temp', enabled: false, influence: 0.9, smoothing: 0.7, invert: false, useRoomZero: true },
   { targetId: 'uvGlow', sensorId: 'uva', enabled: false, influence: 0.95, smoothing: 0.55, invert: false, useRoomZero: false },
   { targetId: 'furColor', sensorId: 'rgbHue', enabled: false, influence: 0.95, smoothing: 0.6, invert: false, useRoomZero: false },
-  { targetId: 'calm', sensorId: 'distance', enabled: false, influence: 0.85, smoothing: 0.78, invert: true, useRoomZero: false },
+  { targetId: 'calm', sensorId: 'distance', enabled: true, influence: 0.9, smoothing: 0.45, invert: true, useRoomZero: false },
   { targetId: 'boop', sensorId: 'shake', enabled: true, influence: 0.65, smoothing: 0.22, invert: false, useRoomZero: false },
 ];
 
@@ -87,7 +87,7 @@ export const CRYPTID_DATABOT_PRESETS: ReadonlyArray<CryptidDatabotPreset> = [
   {
     id: 'core',
     label: 'Axes & Sky',
-    enabledTargets: ['gazeX', 'gazeY', 'recoil', 'envLight', 'snowfall', 'pirouette', 'aurora', 'boop'],
+    enabledTargets: ['gazeX', 'gazeY', 'calm', 'recoil', 'envLight', 'snowfall', 'pirouette', 'aurora', 'boop'],
   },
   {
     id: 'action',
@@ -120,6 +120,7 @@ export const CRYPTID_DATABOT_PRESETS: ReadonlyArray<CryptidDatabotPreset> = [
       'aurora',
       'uvGlow',
       'furColor',
+      'calm',
       'boop',
     ],
   },

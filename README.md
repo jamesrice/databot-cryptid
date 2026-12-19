@@ -29,6 +29,7 @@ Hold **databot** flat in your hand with the **power port pointed back toward you
 | **Magnetometer** (`magneto`) | **Aurora Borealis** | Bring a magnet near databot to unfurl northern lights across the sky |
 | **UVa Light** (`UV`) | **Neon Green Fluorescent Glow** | Shine a UV flashlight or step into sunlight to make his fur glow `#39ff14` |
 | **RGB Color Sensor** (`rgbLight`) | **Live RGB Fur Color** | Hold colored cards or LEDs over the sensor to tint his coat live |
+| **Hand Proximity (ToF)** (`Ldist`) | **3D Fur Petting & Calm** | Hover your palm within 55 cm over the ToF sensor to visibly stroke & comb his fur (tilt X/Y to aim) |
 
 > **No hardware handy?** Open **Sensors → DATABOT → Virtual Simulator** to test every sensor with sliders and one-click cues (`Hop`, `Duck`, `Spin`, `Recoil`, `Aurora`, `UVa`, `RGB`, `Sweat`).
 

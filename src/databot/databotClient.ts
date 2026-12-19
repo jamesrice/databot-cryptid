@@ -107,6 +107,7 @@ export class DatabotClient {
   private simAuroraImpulse = 0;
   private simUvaImpulse = 0;
   private simHeatImpulse = 0;
+  private simPetImpulse = 0;
   private simRgbColor: [number, number, number] | null = null;
   private simRgbImpulse = 0;
 
@@ -475,6 +476,7 @@ export class DatabotClient {
     this.simAuroraImpulse = 0;
     this.simUvaImpulse = 0;
     this.simHeatImpulse = 0;
+    this.simPetImpulse = 0;
     this.simRgbColor = null;
     this.simRgbImpulse = 0;
 
@@ -501,6 +503,7 @@ export class DatabotClient {
       this.simAuroraImpulse = Math.max(0, this.simAuroraImpulse - 0.009);
       this.simUvaImpulse = Math.max(0, this.simUvaImpulse - 0.01);
       this.simHeatImpulse = Math.max(0, this.simHeatImpulse - 0.008);
+      this.simPetImpulse = Math.max(0, this.simPetImpulse - 0.018);
       this.simRgbImpulse = Math.max(0, this.simRgbImpulse - 0.008);
 
       const rollDeg = this.simOverrides.roll ?? Math.sin(t * 0.65) * 32;
@@ -518,7 +521,11 @@ export class DatabotClient {
         this.simOverrides.magnet ??
         48 + this.simAuroraImpulse * 165 + Math.max(0, Math.sin(t * 0.32) - 0.35) * 85;
       const headingDeg = this.simOverrides.heading ?? ((t * 28) % 360);
-      const distanceCm = this.simOverrides.distance ?? 42 + Math.sin(t * 0.72) * 30;
+      const distanceCm =
+        this.simOverrides.distance ??
+        (this.simPetImpulse > 0.02
+          ? Math.max(6, 54 - this.simPetImpulse * 44 + Math.sin(t * 5.2) * 3.5)
+          : 72 + Math.sin(t * 0.72) * 8);
       const soundLvl = this.simOverrides.sound ?? 55 + Math.sin(t * 1.45) * 38 + Math.sin(t * 3.1) * 14;
       const lightLux =
         this.simOverrides.light ??
@@ -606,7 +613,7 @@ export class DatabotClient {
 
   /** Trigger specific physical sensor impulses in Virtual Databot Simulator mode */
   pulseSimulatorAction(
-    action: 'hop' | 'duck' | 'spin' | 'recoil' | 'aurora' | 'uva' | 'rgb' | 'heat'
+    action: 'hop' | 'duck' | 'spin' | 'recoil' | 'aurora' | 'uva' | 'rgb' | 'heat' | 'pet'
   ): void {
     if (action === 'hop') {
       this.simHopImpulse = 1.0;
@@ -623,6 +630,8 @@ export class DatabotClient {
       this.simUvaImpulse = 1.0;
     } else if (action === 'heat') {
       this.simHeatImpulse = 1.0;
+    } else if (action === 'pet') {
+      this.simPetImpulse = 1.0;
     } else if (action === 'rgb') {
       const swatches: Array<[number, number, number]> = [
         [1.0, 0.22, 0.34], // Berry Red

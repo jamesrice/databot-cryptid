@@ -5,6 +5,7 @@ import {
   BluetoothOff,
   ChevronDown,
   Crosshair,
+  Hand,
   Pause,
   Play,
   RotateCcw,
@@ -48,7 +49,7 @@ export interface DatabotPanelProps {
   onPulseSimShake: () => void;
   onPulseSimBreath: () => void;
   onPulseSimAction: (
-    action: 'hop' | 'duck' | 'spin' | 'recoil' | 'aurora' | 'uva' | 'rgb' | 'heat'
+    action: 'hop' | 'duck' | 'spin' | 'recoil' | 'aurora' | 'uva' | 'rgb' | 'heat' | 'pet'
   ) => void;
   onApplyPreset: (presetId: CryptidDatabotPreset['id']) => void;
 }
@@ -291,6 +292,14 @@ export function DatabotPanel({
                 >
                   <Wind className="w-3 h-3 text-[var(--accent)]" aria-hidden="true" />
                   <span>Breath</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onPulseSimAction('pet')}
+                  className="flex-1 inline-flex items-center justify-center gap-1 py-1 px-2 rounded-md bg-white/7 hover:bg-white/14 text-[11px] text-[var(--text)] font-medium transition-colors cursor-pointer"
+                >
+                  <Hand className="w-3 h-3 text-[var(--accent)]" aria-hidden="true" />
+                  <span>Pet</span>
                 </button>
               </div>
               <div className="grid grid-cols-4 gap-1">

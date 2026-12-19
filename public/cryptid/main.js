@@ -628,6 +628,9 @@ let pirouetteTargetAngle = 0;
 let pirouetteVelocity = 0;
 let pirouetteDir = 1;
 let smoothEnvLight = 0.45;
+let databotPetPhase = 0;
+let databotPetSparkleCooldown = 0;
+const databotPetPos = new THREE.Vector3();
 let smoothSnowfall = 0.2;
 let smoothSweat = 0;
 let smoothAurora = 0;
@@ -856,8 +859,30 @@ function animate(now) {
       const gy = typeof databotMod.gazeY === 'number' ? databotMod.gazeY : gazeTarget.y;
       gazeTarget.set(Math.max(-1, Math.min(1, gx)), Math.max(-1, Math.min(1, gy)));
     }
-    if (typeof databotMod.calm === 'number' && databotMod.calm > 0.25) {
-      mood.registerPet(0.35 + databotMod.calm * 0.55, 'chin', dt);
+    if (typeof databotMod.calm === 'number' && databotMod.calm > 0.16) {
+      // Live Databot 3D Fur Petting! Hovering hand over ToF distance sensor combs & strokes his coat;
+      // tilting Databot X/Y steers the stroke across his crown, cheeks, chin beard, and shoulders!
+      const petStrength = Math.min(1, (databotMod.calm - 0.12) / 0.88);
+      databotPetPhase += dt * (2.6 + petStrength * 3.8);
+      const aimX = typeof databotMod.gazeX === 'number' ? databotMod.gazeX * 0.52 : 0;
+      const aimY = typeof databotMod.gazeY === 'number' ? databotMod.gazeY * 0.58 : 0;
+      // Organic rhythmic palm sweep across his head, cheeks, chin beard & chest
+      const sweepX = aimX + Math.sin(databotPetPhase) * (0.34 + petStrength * 0.14);
+      const sweepY = aimY - 0.08 + Math.sin(databotPetPhase * 0.55) * 0.36;
+      const sweepZ = Math.sqrt(Math.max(0.2, 0.96 - sweepX * sweepX * 0.55 - sweepY * sweepY * 0.35));
+      databotPetPos.set(sweepX, sweepY, sweepZ);
+      const velX = Math.cos(databotPetPhase) * (0.55 + petStrength * 0.75);
+      const velY = Math.cos(databotPetPhase * 0.55) * 0.35 - 0.2;
+      yeti.paintPetStroke(databotPetPos, velX, velY, 5.4 + petStrength * 3.8);
+
+      const zone = sweepY > 0.32 ? 'brow' : sweepY < -0.22 ? 'chin' : 'chest';
+      mood.registerPet(0.32 + petStrength * 0.65, zone, dt);
+
+      databotPetSparkleCooldown -= dt;
+      if (petStrength > 0.5 && databotPetSparkleCooldown <= 0) {
+        databotPetSparkleCooldown = 0.45;
+        burstSnowMotes(databotPetPos, 0.45);
+      }
     }
   }
   if (voiceFrame && voiceFrame.active && (voiceFrame.level > 0.14 || voiceFrame.breath > 0.18)) {
