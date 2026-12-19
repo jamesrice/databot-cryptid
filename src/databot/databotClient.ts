@@ -553,6 +553,7 @@ export class DatabotClient {
         raw: {},
         batteryPercent: 94,
         spinDir: this.simSpinDir,
+        spinActiveRate: this.simSpinImpulse > 0.2 ? this.simSpinDir * this.simSpinImpulse * 260 : 0,
         rgbColor,
         rgbStrength,
         channels: {

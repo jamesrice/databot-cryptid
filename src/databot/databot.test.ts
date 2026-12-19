@@ -269,6 +269,30 @@ describe('DATABOT Cryptid — Bindings, Presets & Sensor Mapper', () => {
     assert.equal(cwDir, -1, 'Clockwise rotation should report spinDir = -1');
   });
 
+  it('activates on a single ~185° turn even when held tilted and emits continuous spinMomentum for multi-spins', () => {
+    const normalizer = new DatabotSampleNormalizer();
+    const mapper = new DatabotSensorMapper();
+    const bindings = createDefaultCryptidBindings(); // default 95% sensitivity, 0% smoothing
+
+    let triggerStep = -1;
+    let peakMomentum = 0;
+    // Rotate at 200 °/s around Z with moderate X/Y hand-tilt wobble (60 °/s) for 1.6s (~320°)
+    for (let i = 0; i <= 16; i++) {
+      const t = i * 0.1;
+      const sample = normalizer.normalize(
+        parseDatabotLine(`m${t.toFixed(1)};a2.0;s1.5;f9.4;x45;y40;z${i === 0 ? 0 : 200};`)!,
+        t
+      );
+      const res = mapper.evaluate(bindings, sample, t);
+      if (res.packet.triggers.includes('pirouette') && triggerStep === -1) {
+        triggerStep = i;
+      }
+      peakMomentum = Math.max(peakMomentum, Math.abs(res.packet.spinMomentum ?? 0));
+    }
+    assert.ok(triggerStep >= 9 && triggerStep <= 11, `Expected single-turn trigger around ~185-200° (step 9-11), got ${triggerStep}`);
+    assert.ok(peakMomentum > 0.65, `Expected continuous spinMomentum > 0.65 during multi-spin, got ${peakMomentum}`);
+  });
+
   it('prevents back-and-forth shaking from triggering Pirouette while still firing Shake/Boop', () => {
     const normalizer = new DatabotSampleNormalizer();
     const mapper = new DatabotSensorMapper();

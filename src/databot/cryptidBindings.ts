@@ -33,6 +33,8 @@ export interface DatabotModulationPacket {
   normalized: Record<string, number>;
   triggers: string[];
   spinDir?: 1 | -1;
+  /** Signed continuous spin momentum (-1..+1) while Databot keeps rotating */
+  spinMomentum?: number;
   rgbColor?: [number, number, number];
   rgbStrength?: number;
 }
@@ -70,7 +72,7 @@ const DEFAULT_CRYPTID_BINDINGS: ReadonlyArray<Omit<SensorBinding, 'id'>> = [
   { targetId: 'recoil', sensorId: 'co2', enabled: true, influence: 0.8, smoothing: 0.35, invert: false, useRoomZero: true },
   { targetId: 'envLight', sensorId: 'light', enabled: true, influence: 0.85, smoothing: 0.72, invert: false, useRoomZero: false },
   { targetId: 'snowfall', sensorId: 'humidity', enabled: true, influence: 0.9, smoothing: 0.65, invert: false, useRoomZero: true },
-  { targetId: 'pirouette', sensorId: 'spin', enabled: true, influence: 0.8, smoothing: 0.12, invert: false, useRoomZero: false },
+  { targetId: 'pirouette', sensorId: 'spin', enabled: true, influence: 0.95, smoothing: 0.0, invert: false, useRoomZero: false },
   { targetId: 'aurora', sensorId: 'magnet', enabled: true, influence: 0.9, smoothing: 0.65, invert: false, useRoomZero: true },
   { targetId: 'hop', sensorId: 'pressureDrop', enabled: false, influence: 0.8, smoothing: 0.2, invert: false, useRoomZero: false },
   { targetId: 'duck', sensorId: 'pressureRise', enabled: false, influence: 0.8, smoothing: 0.2, invert: false, useRoomZero: false },

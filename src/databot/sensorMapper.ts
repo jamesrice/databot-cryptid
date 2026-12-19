@@ -26,7 +26,7 @@ export interface MapperEvaluationResult {
 
 const TRIGGER_THRESHOLD = 0.68;
 const TRIGGER_COOLDOWN_SEC = 1.15;
-const PIROUETTE_COOLDOWN_SEC = 2.4;
+const PIROUETTE_COOLDOWN_SEC = 0.85;
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -74,6 +74,7 @@ export class DatabotSensorMapper {
   private lastPirouetteSec = -999;
   private lastBoopSec = -999;
   private latestSpinDir: 1 | -1 = 1;
+  private latestSpinMomentum = 0;
   private roomZeros: Partial<Record<DatabotChannelId, number>> = {};
   private latestChannels: Partial<Record<DatabotChannelId, number>> = {};
   private smoothRgb: [number, number, number] | null = null;
@@ -86,6 +87,7 @@ export class DatabotSensorMapper {
     this.lastPirouetteSec = -999;
     this.lastBoopSec = -999;
     this.latestSpinDir = 1;
+    this.latestSpinMomentum = 0;
     this.latestChannels = {};
     this.smoothRgb = null;
     this.smoothRgbStrength = 0;
@@ -127,6 +129,12 @@ export class DatabotSensorMapper {
     if (sample.spinDir === 1 || sample.spinDir === -1) {
       this.latestSpinDir = sample.spinDir;
     }
+    if (typeof sample.spinActiveRate === 'number' && Number.isFinite(sample.spinActiveRate)) {
+      const targetMom = Math.max(-1, Math.min(1, sample.spinActiveRate / 240));
+      this.latestSpinMomentum += (targetMom - this.latestSpinMomentum) * 0.45;
+    } else {
+      this.latestSpinMomentum *= 0.7;
+    }
 
     if (sample.rgbColor) {
       const [r, g, b] = sample.rgbColor;
@@ -148,6 +156,7 @@ export class DatabotSensorMapper {
     const telemetry: Record<string, BindingRuntimeTelemetry> = {};
     let includeRgb = false;
     let rgbInfluence = 1;
+    let pirouetteEnabled = false;
 
     for (const binding of bindings) {
       const target = CRYPTID_TARGET_MAP[binding.targetId];
@@ -182,11 +191,15 @@ export class DatabotSensorMapper {
       let mappedValue = target.neutral;
       let triggered = false;
 
+      if (target.id === 'pirouette' && binding.enabled) {
+        pirouetteEnabled = true;
+      }
+
       if (target.kind === 'trigger') {
-        // Spin requires >= 180° (0.50 of 360°) even at 100% sensitivity; lower sensitivity requires up to ~330°
+        // Spin requires >= 180° (0.50 of 360°) even at 100% sensitivity; lower sensitivity scales up to ~285°
         const threshold =
           binding.sensorId === 'spin'
-            ? 0.5 + (1 - Math.max(0, Math.min(1, binding.influence))) * 0.42
+            ? 0.5 + (1 - Math.max(0, Math.min(1, binding.influence))) * 0.32
             : Math.max(0.28, TRIGGER_THRESHOLD - (binding.influence - 0.5) * 0.4);
         const isAbove = smoothNorm >= threshold;
         const wasAbove = this.wasAboveTrigger.get(binding.id) ?? false;
@@ -198,7 +211,7 @@ export class DatabotSensorMapper {
         const spinDegNow = this.latestChannels.spin ?? 0;
         const blockedByGestureLock =
           (target.id === 'boop' &&
-            (spinDegNow >= 35 || nowSec - this.lastPirouetteSec < 1.5)) ||
+            (spinDegNow >= 30 || nowSec - this.lastPirouetteSec < 1.5)) ||
           (target.id === 'pirouette' && nowSec - this.lastBoopSec < 0.8);
 
         if (isAbove && !wasAbove && !blockedByGestureLock && nowSec - lastSec >= cooldown) {
@@ -250,6 +263,7 @@ export class DatabotSensorMapper {
         normalized,
         triggers,
         spinDir: this.latestSpinDir,
+        spinMomentum: pirouetteEnabled ? this.latestSpinMomentum : 0,
         ...(includeRgb && this.smoothRgb
           ? {
               rgbColor: [this.smoothRgb[0], this.smoothRgb[1], this.smoothRgb[2]] as [number, number, number],

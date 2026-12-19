@@ -361,6 +361,8 @@ export interface DatabotSample {
   channels: Partial<Record<DatabotChannelId, number>>;
   /** Direction of integrated Z-axis gyro rotation (+1 = counter-clockwise, -1 = clockwise) */
   spinDir?: 1 | -1;
+  /** Signed live Z-axis spin angular velocity (°/s) for continuous multi-spin pirouette */
+  spinActiveRate?: number;
   /** Live normalized RGB color [0..1, 0..1, 0..1] when RGB light sensor is active */
   rgbColor?: [number, number, number];
   /** Chromatic vividness 0..1 of the current RGB reading (0 in darkness/pure white) */
@@ -524,6 +526,7 @@ export class DatabotSampleNormalizer {
     const f = record.fields;
     const channels: Partial<Record<DatabotChannelId, number>> = {};
     let spinDir: 1 | -1 | undefined;
+    let spinActiveRate: number | undefined;
     let rgbColor: [number, number, number] | undefined;
     let rgbStrength: number | undefined;
 
@@ -569,46 +572,49 @@ export class DatabotSampleNormalizer {
     }
 
     // 2. Gyroscope -> signed Z-axis cumulative rotation (°) requiring sustained >=180° turn
+    //    Uses monotonic wall-clock fallbackTimeSec for accurate dt across varying BLE intervals.
     //    Signed integration naturally cancels back-and-forth shaking to ~0° and rejects X/Y tilting.
-    const sampleTimeSec = record.timestampSec ?? fallbackTimeSec;
     if (typeof f.x === 'number' || typeof f.y === 'number' || typeof f.z === 'number') {
       const gx = f.x ?? 0;
       const gy = f.y ?? 0;
       const gz = f.z ?? 0;
-      const rawDt = this.lastGyroTimeSec === null ? 0.1 : sampleTimeSec - this.lastGyroTimeSec;
-      const dt = rawDt > 0.005 && rawDt <= 0.5 ? rawDt : 0.1;
-      this.lastGyroTimeSec = sampleTimeSec;
+      const nowTime = Number.isFinite(fallbackTimeSec) ? fallbackTimeSec : (record.timestampSec ?? 0);
+      const rawDt = this.lastGyroTimeSec === null ? 0.1 : nowTime - this.lastGyroTimeSec;
+      const dt = rawDt > 0.004 && rawDt <= 1.0 ? rawDt : 0.1;
+      this.lastGyroTimeSec = nowTime;
 
       const absZ = Math.abs(gz);
       const xyRate = Math.hypot(gx, gy);
-      const isZDominantSpin = absZ >= 14 && absZ >= xyRate * 0.75;
+      const isZDominantSpin = absZ >= 10 && absZ >= xyRate * 0.45;
 
       if (isZDominantSpin) {
-        // Integrate signed yaw around Z; reversing direction subtracts instead of falsely accumulating
-        const effectiveRate = Math.sign(gz) * (absZ - 10);
+        // Integrate full signed Z-axis degrees; reversing direction subtracts instead of falsely adding
         this.accumulatedSpinDeg = Math.max(
-          -380,
-          Math.min(380, this.accumulatedSpinDeg + effectiveRate * dt)
+          -720,
+          Math.min(720, this.accumulatedSpinDeg + gz * dt)
         );
+        spinActiveRate = gz;
       } else {
         // Decay cleanly back to 0° when paused, tilting on X/Y, or shaking
-        const decayTau = rawShakeG !== null && rawShakeG > 0.65 && Math.abs(this.accumulatedSpinDeg) < 85
-          ? 0.16
-          : 0.45;
+        const decayTau =
+          rawShakeG !== null && rawShakeG > 0.65 && Math.abs(this.accumulatedSpinDeg) < 95
+            ? 0.16
+            : 0.85;
         this.accumulatedSpinDeg *= Math.exp(-dt / decayTau);
         if (Math.abs(this.accumulatedSpinDeg) < 1) {
           this.accumulatedSpinDeg = 0;
         }
+        spinActiveRate = 0;
       }
 
       const spinDeg = Math.abs(this.accumulatedSpinDeg);
-      channels.spin = spinDeg;
+      channels.spin = Math.min(360, spinDeg);
       spinDir = this.accumulatedSpinDeg < 0 ? -1 : 1;
 
       // Prevent smooth Z-axis spinning (centripetal/wrist motion) from competing with Motion/Shake
       if (
         rawShakeG !== null &&
-        ((isZDominantSpin && absZ >= 40 && spinDeg >= 25) || spinDeg >= 60)
+        ((isZDominantSpin && absZ >= 35 && spinDeg >= 25) || spinDeg >= 55)
       ) {
         channels.shake = rawShakeG > 1.55 ? rawShakeG * 0.35 : 0;
       }
@@ -729,6 +735,7 @@ export class DatabotSampleNormalizer {
       raw: f,
       channels,
       spinDir,
+      spinActiveRate,
       rgbColor,
       rgbStrength,
       batteryPercent: parseBatteryFromFields(f),
