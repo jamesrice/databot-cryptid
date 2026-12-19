@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0b1118;
+  --glass: rgba(10, 16, 24, 0.74);
+  --glass-border: rgba(216, 230, 0, 0.22);
+  --text: rgba(242, 247, 252, 0.96);
+  --muted: rgba(178, 202, 224, 0.72);
+  --accent: #d8e600;
+  --accent-sky: #7cc6f0;
+  --accent-soft: rgba(216, 230, 0, 0.18);
+  --accent-hover: rgba(216, 230, 0, 0.12);
+  --accent-border: rgba(216, 230, 0, 0.48);
+  --accent-ink: #0a1004;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Space Grotesk', ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-mono-nums {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+}
+
+.db-range {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  accent-color: var(--accent);
+  cursor: pointer;
+  touch-action: pan-x;
+}
+
+.db-select {
+  appearance: none;
+  background-color: rgba(255, 255, 255, 0.06);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(220,234,248,0.68)' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 5px 24px 5px 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.db-select:hover {
+  border-color: rgba(255, 255, 255, 0.26);
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
+.db-select option,
+.db-select optgroup {
+  background: #0c121a;
+  color: #edf5fc;
+}
+
+/* Safe-area-aware HUD anchors for iPhones, Androids, iPads & desktops */
+.db-hud-top-left {
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+}
+
+.db-hud-top-right {
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+}
+
+.db-hud-bottom {
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 640px) {
+  .db-hud-top-left {
+    top: max(16px, env(safe-area-inset-top, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
+  }
+
+  .db-hud-top-right {
+    top: max(16px, env(safe-area-inset-top, 0px));
+    right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  .db-hud-bottom {
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.db-drawer-max-h {
+  max-height: calc(100vh - 84px);
+  max-height: calc(100dvh - 78px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+@keyframes dbPulse {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+.db-pulse {
+  animation: dbPulse 2.4s ease-in-out infinite;
+}
+
+.db-scene-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 56% 52% at 50% 50%, rgba(124, 198, 240, 0.16) 0%, rgba(8, 12, 18, 0.96) 72%),
+    #080c12;
+  transition: opacity 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes dbSettleBreath {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+.db-settle-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px 12px rgba(216, 230, 0, 0.22);
+  animation: dbSettleBreath 2.2s ease-in-out infinite;
+  transition: opacity 420ms ease;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
