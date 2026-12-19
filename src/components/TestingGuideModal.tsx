@@ -1,4 +1,4 @@
-import { BookOpen, Compass, Sliders, Sparkles, X } from 'lucide-react';
+import { BookOpen, Compass, ExternalLink, Sliders, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 
 type GuideCategory = 'all' | 'motion' | 'proximity' | 'light' | 'air';
@@ -203,15 +203,24 @@ export function TestingGuideModal({ open, onClose, onOpenSensors }: TestingGuide
                 id="testing-guide-title"
                 className="m-0 text-sm sm:text-base font-bold text-[var(--text)] tracking-tight leading-tight truncate"
               >
-                <span className="hidden sm:inline">DATABOT Cryptid — </span>Student Sensor Testing Guide
+                <span className="hidden sm:inline">DATABOT Cryptid — </span>Sensor Testing Guide
               </h2>
               <p className="m-0 text-[11px] sm:text-xs text-[var(--muted)] mt-0.5 truncate">
-                Grades 7–12 STEM Lab Guide · Turn invisible physics into live 3D reactions
+                STEM Lab Guide · Turn invisible physics into live 3D reactions
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="https://github.com/jamesrice/databot-cryptid"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/12 bg-white/5 hover:bg-white/10 text-xs font-medium text-[var(--text)] transition-colors"
+            >
+              <span>GitHub Repo</span>
+              <ExternalLink className="w-3 h-3 text-[var(--muted)]" aria-hidden="true" />
+            </a>
             {onOpenSensors && (
               <button
                 type="button"
@@ -458,6 +467,22 @@ export function TestingGuideModal({ open, onClose, onOpenSensors }: TestingGuide
               </div>
             </div>
           </section>
+
+          {/* Open-Source Repo Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 pb-1 text-xs text-[var(--muted)]">
+            <span>
+              Want to inspect the sensor math, customize reactions, or build your own DATABOT experiment?
+            </span>
+            <a
+              href="https://github.com/jamesrice/databot-cryptid"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)] hover:underline underline-offset-2"
+            >
+              <span>github.com/jamesrice/databot-cryptid</span>
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </div>
     </div>

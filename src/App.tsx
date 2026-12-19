@@ -369,8 +369,8 @@ export function App() {
             }}
             aria-haspopup="dialog"
             aria-expanded={guideOpen}
-            aria-label="Open Student Testing Guide"
-            title="Student Testing Guide"
+            aria-label="Open Sensor Testing Guide"
+            title="Sensor Testing Guide"
             className={`inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               guideOpen
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
