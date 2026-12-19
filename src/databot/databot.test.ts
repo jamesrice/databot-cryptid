@@ -172,6 +172,74 @@ describe('DATABOT Cryptid — Bindings, Presets & Sensor Mapper', () => {
     assert.ok(res.packet.rgbColor![0] > 0.5);
     assert.ok((res.packet.rgbStrength ?? 0) > 0.2);
   });
+
+  it('requires at least 180° of continuous Z-axis rotation to trigger Pirouette (ignores 20° flicks)', () => {
+    const normalizer = new DatabotSampleNormalizer();
+    const mapper = new DatabotSensorMapper();
+    // Test even at maximum 100% sensitivity (influence = 1.0)
+    const bindings = createDefaultCryptidBindings().map((b) =>
+      b.targetId === 'pirouette' ? { ...b, influence: 1.0, enabled: true } : b
+    );
+
+    // Quick 20° flick (210 °/s for 0.1s) then rest
+    const flickTriggers: string[] = [];
+    const flickPackets = [
+      'm0.0;a0;s0;f9.81;x0;y0;z0;',
+      'm0.1;a0;s0;f9.81;x0;y0;z210;',
+      'm0.2;a0;s0;f9.81;x0;y0;z0;',
+    ];
+    for (let i = 0; i < flickPackets.length; i++) {
+      const sample = normalizer.normalize(parseDatabotLine(flickPackets[i])!, i * 0.1);
+      const res = mapper.evaluate(bindings, sample, i * 0.1);
+      flickTriggers.push(...res.packet.triggers);
+    }
+    assert.ok(!flickTriggers.includes('pirouette'), '20° flick must not trigger pirouette');
+
+    // Continuous 200° smooth Z-axis turn (210 °/s -> 20° per 0.1s step for 10 steps)
+    normalizer.reset();
+    mapper.reset();
+    let triggeredAtStep = -1;
+    const allSpinTriggers: string[] = [];
+    for (let i = 0; i <= 11; i++) {
+      const t = i * 0.1;
+      // Include modest centripetal/wrist accel (0.7g delta) during spin to confirm boop does NOT compete
+      const gz = i === 0 ? 0 : 210;
+      const sample = normalizer.normalize(
+        parseDatabotLine(`m${t.toFixed(1)};a3.5;s2.5;f16.0;x5;y5;z${gz};`)!,
+        t
+      );
+      const res = mapper.evaluate(bindings, sample, t);
+      allSpinTriggers.push(...res.packet.triggers);
+      if (res.packet.triggers.includes('pirouette') && triggeredAtStep === -1) {
+        triggeredAtStep = i;
+      }
+    }
+    assert.ok(triggeredAtStep >= 9, `Expected trigger only after >=180° (step >=9), got step ${triggeredAtStep}`);
+    assert.ok(!allSpinTriggers.includes('boop'), 'Spinning must not trigger shake/boop');
+  });
+
+  it('prevents back-and-forth shaking from triggering Pirouette while still firing Shake/Boop', () => {
+    const normalizer = new DatabotSampleNormalizer();
+    const mapper = new DatabotSensorMapper();
+    const bindings = createDefaultCryptidBindings();
+
+    const triggers: string[] = [];
+    // Rest sample establishes V2 accel scale (~9.81 m/s^2)
+    normalizer.normalize(parseDatabotLine('m0.0;a0;s0;f9.81;x0;y0;z0;')!, 0);
+    // Vigorous back-and-forth shaking with oscillating gyro (+280 / -280 °/s) and 1.4g spikes
+    for (let i = 1; i <= 10; i++) {
+      const t = i * 0.1;
+      const sign = i % 2 === 0 ? 1 : -1;
+      const sample = normalizer.normalize(
+        parseDatabotLine(`m${t.toFixed(1)};a${sign * 22};s${sign * 8};f10.5;x${sign * 190};y${-sign * 160};z${sign * 280};`)!,
+        t
+      );
+      const res = mapper.evaluate(bindings, sample, t);
+      triggers.push(...res.packet.triggers);
+    }
+    assert.ok(triggers.includes('boop'), 'Vigorous shake should trigger boop');
+    assert.ok(!triggers.includes('pirouette'), 'Back-and-forth shaking must never trigger pirouette');
+  });
 });
 
 describe('DATABOT Cryptid — Mood State Machine', () => {

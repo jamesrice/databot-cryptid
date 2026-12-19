@@ -148,15 +148,15 @@ export const DATABOT_CHANNELS: ReadonlyArray<DatabotChannelSpec> = [
   },
   {
     id: 'spin',
-    label: 'Spin Rate (Gyro)',
+    label: 'Spin Rotation (Gyro)',
     shortLabel: 'Spin',
     family: 'motion',
     hardwareKey: 'gyro',
-    unit: '°/s',
+    unit: '°',
     decimals: 0,
-    defaultRange: [0, 220],
-    roomZeroSpan: 180,
-    hint: 'Twirl the puck flat on the desk or in your palm',
+    defaultRange: [0, 360],
+    roomZeroSpan: 360,
+    hint: 'Rotate Databot flat at least 180° continuously to trigger a pirouette',
   },
   {
     id: 'magnet',
@@ -506,10 +506,16 @@ export class DatabotSampleNormalizer {
   private accelToG: number | null = null;
   /** Slow adaptive barometric baseline (hPa) for sudden upward/downward pressure deltas */
   private pressureBaseline: number | null = null;
+  /** Signed cumulative Z-axis yaw rotation (°) integrated from gyroscope angular velocity */
+  private accumulatedSpinDeg = 0;
+  /** Timestamp (s) of previous gyro sample for accurate dt integration */
+  private lastGyroTimeSec: number | null = null;
 
   reset(): void {
     this.accelToG = null;
     this.pressureBaseline = null;
+    this.accumulatedSpinDeg = 0;
+    this.lastGyroTimeSec = null;
   }
 
   normalize(record: RawDatabotRecord, fallbackTimeSec: number): DatabotSample {
@@ -533,6 +539,7 @@ export class DatabotSampleNormalizer {
     }
     const scaleG = this.accelToG ?? 1;
 
+    let rawShakeG: number | null = null;
     if (hasAccVec) {
       const ax = f.a * scaleG;
       const ay = f.s * scaleG;
@@ -551,17 +558,55 @@ export class DatabotSampleNormalizer {
       channels.tilt = Math.max(0, Math.min(180, tiltDeg));
       channels.roll = Math.max(-90, Math.min(90, applyDeadband(rawRollDeg)));
       channels.pitch = Math.max(-90, Math.min(90, applyDeadband(rawPitchDeg)));
-      channels.shake = Math.abs(magG - 1);
+      rawShakeG = Math.abs(magG - 1);
+      channels.shake = rawShakeG;
     } else if (typeof f.A === 'number') {
-      channels.shake = Math.abs(f.A * scaleG - 1);
+      rawShakeG = Math.abs(f.A * scaleG - 1);
+      channels.shake = rawShakeG;
     }
 
-    // 2. Gyroscope -> spin rate magnitude (°/s)
+    // 2. Gyroscope -> signed Z-axis cumulative rotation (°) requiring sustained >=180° turn
+    //    Signed integration naturally cancels back-and-forth shaking to ~0° and rejects X/Y tilting.
+    const sampleTimeSec = record.timestampSec ?? fallbackTimeSec;
     if (typeof f.x === 'number' || typeof f.y === 'number' || typeof f.z === 'number') {
-      if (typeof f.M === 'number') {
-        channels.spin = Math.abs(f.M);
+      const gx = f.x ?? 0;
+      const gy = f.y ?? 0;
+      const gz = f.z ?? 0;
+      const rawDt = this.lastGyroTimeSec === null ? 0.1 : sampleTimeSec - this.lastGyroTimeSec;
+      const dt = rawDt > 0.005 && rawDt <= 0.5 ? rawDt : 0.1;
+      this.lastGyroTimeSec = sampleTimeSec;
+
+      const absZ = Math.abs(gz);
+      const xyRate = Math.hypot(gx, gy);
+      const isZDominantSpin = absZ >= 14 && absZ >= xyRate * 0.75;
+
+      if (isZDominantSpin) {
+        // Integrate signed yaw around Z; reversing direction subtracts instead of falsely accumulating
+        const effectiveRate = Math.sign(gz) * (absZ - 10);
+        this.accumulatedSpinDeg = Math.max(
+          -380,
+          Math.min(380, this.accumulatedSpinDeg + effectiveRate * dt)
+        );
       } else {
-        channels.spin = Math.hypot(f.x ?? 0, f.y ?? 0, f.z ?? 0);
+        // Decay cleanly back to 0° when paused, tilting on X/Y, or shaking
+        const decayTau = rawShakeG !== null && rawShakeG > 0.65 && Math.abs(this.accumulatedSpinDeg) < 85
+          ? 0.16
+          : 0.45;
+        this.accumulatedSpinDeg *= Math.exp(-dt / decayTau);
+        if (Math.abs(this.accumulatedSpinDeg) < 1) {
+          this.accumulatedSpinDeg = 0;
+        }
+      }
+
+      const spinDeg = Math.abs(this.accumulatedSpinDeg);
+      channels.spin = spinDeg;
+
+      // Prevent smooth Z-axis spinning (centripetal/wrist motion) from competing with Motion/Shake
+      if (
+        rawShakeG !== null &&
+        ((isZDominantSpin && absZ >= 40 && spinDeg >= 25) || spinDeg >= 60)
+      ) {
+        channels.shake = rawShakeG > 1.55 ? rawShakeG * 0.35 : 0;
       }
     }
 

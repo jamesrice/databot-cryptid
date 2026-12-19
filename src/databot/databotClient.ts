@@ -484,9 +484,9 @@ export class DatabotClient {
       const shakeG =
         this.simOverrides.shake ??
         Math.max(0.02, this.simShakeImpulse + Math.abs(Math.sin(t * 1.9)) * 0.08);
-      const spinDps =
+      const spinDeg =
         this.simOverrides.spin ??
-        Math.max(0, this.simSpinImpulse * 260 + Math.abs(Math.sin(t * 0.55)) * 65);
+        Math.min(360, Math.max(0, this.simSpinImpulse * 310 + Math.abs(Math.sin(t * 0.55)) * 28));
       const magnetUt =
         this.simOverrides.magnet ??
         48 + this.simAuroraImpulse * 165 + Math.max(0, Math.sin(t * 0.32) - 0.35) * 85;
@@ -532,7 +532,7 @@ export class DatabotClient {
           roll: rollDeg,
           pitch: pitchDeg,
           shake: shakeG,
-          spin: spinDps,
+          spin: spinDeg,
           magnet: magnetUt,
           heading: headingDeg,
           distance: distanceCm,
