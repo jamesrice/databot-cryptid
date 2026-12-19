@@ -103,6 +103,7 @@ export class DatabotClient {
   private simHopImpulse = 0;
   private simDuckImpulse = 0;
   private simSpinImpulse = 0;
+  private simSpinDir: 1 | -1 = 1;
   private simAuroraImpulse = 0;
   private simUvaImpulse = 0;
   private simHeatImpulse = 0;
@@ -292,6 +293,8 @@ export class DatabotClient {
 
   /**
    * Reconnect an already-selected physical Databot device without showing the chooser again.
+   * If the OS/browser invalidated the cached GATT handle after a drop, falls back cleanly
+   * to a fresh Web Bluetooth device scan so the user never has to reload the page.
    */
   async reconnectBluetooth(
     hardwareKeys: DatabotHardwareKey[],
@@ -301,12 +304,26 @@ export class DatabotClient {
       return this.connectBluetooth(hardwareKeys, { led });
     }
     this.stopSimulator();
-    return this.startHardwareStream(hardwareKeys, led ?? this.currentLed, false);
+    const reconnected = await this.startHardwareStream(
+      hardwareKeys,
+      led ?? this.currentLed,
+      false,
+      1
+    );
+    if (reconnected) return true;
+
+    // Cached peripheral handle went stale — clear and fall back to fresh BLE chooser
+    if (this.device) {
+      this.device.removeEventListener('gattserverdisconnected', this.boundOnDisconnected);
+      this.device = null;
+    }
+    return this.connectBluetooth(hardwareKeys, { led: led ?? this.currentLed });
   }
 
   /**
-   * Update active hardware sensors (or LED color) when the user changes bindings or switches scenes.
-   * No-ops instantaneously if the hardware config already covers all requested keys!
+   * Update active hardware sensors when the user changes bindings or presets.
+   * No-ops instantaneously (zero BLE disconnect!) whenever all requested keys
+   * are already included in the active hardware stream.
    */
   async reconfigureSensors(
     hardwareKeys: DatabotHardwareKey[],
@@ -321,24 +338,34 @@ export class DatabotClient {
     }
 
     if (this.state.mode !== 'bluetooth' || !this.device) return;
+    if (this.state.status !== 'connected') return;
 
-    const nextSig = this.makeSignature(hardwareKeys, nextLed);
-    if (nextSig === this.activeConfigSignature && this.state.status === 'connected') {
+    // Never drop an active BLE link if every requested hardware key is already streaming!
+    const activeSet = new Set(this.state.activeHardwareKeys);
+    const allCovered = hardwareKeys.every((k) => activeSet.has(k));
+    if (allCovered) {
+      return;
+    }
+
+    const mergedKeys = Array.from(new Set([...this.state.activeHardwareKeys, ...hardwareKeys])).sort();
+    const nextSig = this.makeSignature(mergedKeys, nextLed);
+    if (nextSig === this.activeConfigSignature) {
       return;
     }
 
     if (this.busy) {
-      this.pendingConfig = { keys: [...hardwareKeys], led: nextLed };
+      this.pendingConfig = { keys: mergedKeys, led: nextLed };
       return;
     }
 
-    await this.startHardwareStream(hardwareKeys, nextLed, true);
+    await this.startHardwareStream(mergedKeys, nextLed, true);
   }
 
   private async startHardwareStream(
     hardwareKeys: DatabotHardwareKey[],
     led: DatabotLedConfig,
-    isReconfigure: boolean
+    isReconfigure: boolean,
+    maxAttempts = 4
   ): Promise<boolean> {
     if (!this.device?.gatt) return false;
 
@@ -364,7 +391,7 @@ export class DatabotClient {
 
       let svc: WebBluetoothService | null = null;
       let lastErr: unknown = null;
-      for (let attempt = 0; attempt < 4 && !svc; attempt++) {
+      for (let attempt = 0; attempt < maxAttempts && !svc; attempt++) {
         try {
           const server = await this.device.gatt.connect();
           await sleep(550);
@@ -525,6 +552,7 @@ export class DatabotClient {
         timestampSec: t,
         raw: {},
         batteryPercent: 94,
+        spinDir: this.simSpinDir,
         rgbColor,
         rgbStrength,
         channels: {
@@ -584,6 +612,7 @@ export class DatabotClient {
     } else if (action === 'duck') {
       this.simDuckImpulse = 1.0;
     } else if (action === 'spin') {
+      this.simSpinDir = this.simSpinDir === 1 ? -1 : 1;
       this.simSpinImpulse = 1.0;
     } else if (action === 'recoil') {
       this.simBreathImpulse = 1.2;

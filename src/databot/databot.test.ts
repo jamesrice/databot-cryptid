@@ -8,8 +8,10 @@ import {
   parseDatabotLine,
 } from './databotProtocol';
 import {
+  ALL_CRYPTID_HARDWARE_KEYS,
   applyCryptidPreset,
   collectRequiredHardwareKeys,
+  collectStreamingHardwareKeys,
   createDefaultCryptidBindings,
   CRYPTID_DATABOT_PRESETS,
   CRYPTID_TARGETS,
@@ -53,23 +55,22 @@ describe('DATABOT Cryptid — V3 Protocol & Home Position Axes', () => {
     assert.equal(parsed.fields.l, 640);
   });
 
-  it('builds compact V3 BLE configuration JSON with UV/RGB aliases and brand LED color', () => {
+  it('builds compact V3 BLE configuration JSON under 350 bytes for all 12 Cryptid sensors', () => {
     const led = hexToDatabotLed('#d8e600', 0.5);
-    const payload = JSON.parse(
-      buildDatabotConfigJson({
-        hardwareKeys: ['accl', 'co2', 'ambLight', 'UV', 'rgbLight'],
-        refreshMs: 80,
-        led,
-      })
-    );
-    assert.equal(payload.refresh, 80);
+    const json = buildDatabotConfigJson({
+      hardwareKeys: ALL_CRYPTID_HARDWARE_KEYS,
+      refreshMs: 100,
+      led,
+    });
+    assert.ok(json.length < 350, `Expected compact BLE payload <350 bytes, got ${json.length}`);
+    const payload = JSON.parse(json);
+    assert.equal(payload.refresh, 100);
     assert.equal(payload.accl, true);
+    assert.equal(payload.gyro, true);
     assert.equal(payload.co2, true);
     assert.equal(payload.ambLight, true);
     assert.equal(payload.UV, true);
-    assert.equal(payload.uv, true);
     assert.equal(payload.rgbLight, true);
-    assert.equal(payload.rgb, true);
     assert.equal(payload.led1.state, true);
   });
 
@@ -144,6 +145,16 @@ describe('DATABOT Cryptid — Bindings, Presets & Sensor Mapper', () => {
     assert.ok(actionKeys.includes('pressure'));
     assert.ok(actionKeys.includes('gyro'));
     assert.ok(actionKeys.includes('accl'));
+
+    // Every preset's required hardware keys must be covered by the initial streaming superset
+    // so switching presets or toggling sensors never forces a BLE disconnect!
+    const streamingSet = new Set(collectStreamingHardwareKeys(defaults));
+    for (const preset of CRYPTID_DATABOT_PRESETS) {
+      const presetKeys = collectRequiredHardwareKeys(applyCryptidPreset(defaults, preset.id));
+      for (const k of presetKeys) {
+        assert.ok(streamingSet.has(k), `Preset "${preset.id}" key "${k}" missing from streaming superset`);
+      }
+    }
   });
 
   it('maps live RGB color, UVa glow, Aurora, Snowfall, and Recoil triggers into modulation packets', () => {
@@ -216,6 +227,46 @@ describe('DATABOT Cryptid — Bindings, Presets & Sensor Mapper', () => {
     }
     assert.ok(triggeredAtStep >= 9, `Expected trigger only after >=180° (step >=9), got step ${triggeredAtStep}`);
     assert.ok(!allSpinTriggers.includes('boop'), 'Spinning must not trigger shake/boop');
+  });
+
+  it('triggers directional Pirouette in both counter-clockwise (+1) and clockwise (-1) spin directions', () => {
+    const bindings = createDefaultCryptidBindings().map((b) =>
+      b.targetId === 'pirouette' ? { ...b, influence: 1.0, enabled: true } : b
+    );
+
+    // 1. Counter-clockwise (+gz) -> spinDir === +1
+    const normCCW = new DatabotSampleNormalizer();
+    const mapCCW = new DatabotSensorMapper();
+    let ccwDir: 1 | -1 | undefined;
+    for (let i = 0; i <= 11; i++) {
+      const t = i * 0.1;
+      const sample = normCCW.normalize(
+        parseDatabotLine(`m${t.toFixed(1)};a0;s0;f9.81;x0;y0;z${i === 0 ? 0 : 220};`)!,
+        t
+      );
+      const res = mapCCW.evaluate(bindings, sample, t);
+      if (res.packet.triggers.includes('pirouette')) {
+        ccwDir = res.packet.spinDir;
+      }
+    }
+    assert.equal(ccwDir, 1, 'Counter-clockwise rotation should report spinDir = +1');
+
+    // 2. Clockwise (-gz) -> spinDir === -1
+    const normCW = new DatabotSampleNormalizer();
+    const mapCW = new DatabotSensorMapper();
+    let cwDir: 1 | -1 | undefined;
+    for (let i = 0; i <= 11; i++) {
+      const t = i * 0.1;
+      const sample = normCW.normalize(
+        parseDatabotLine(`m${t.toFixed(1)};a0;s0;f9.81;x0;y0;z${i === 0 ? 0 : -220};`)!,
+        t
+      );
+      const res = mapCW.evaluate(bindings, sample, t);
+      if (res.packet.triggers.includes('pirouette')) {
+        cwDir = res.packet.spinDir;
+      }
+    }
+    assert.equal(cwDir, -1, 'Clockwise rotation should report spinDir = -1');
   });
 
   it('prevents back-and-forth shaking from triggering Pirouette while still firing Shake/Boop', () => {

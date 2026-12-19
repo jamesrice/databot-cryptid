@@ -73,6 +73,7 @@ export class DatabotSensorMapper {
   private wasAboveTrigger = new Map<string, boolean>();
   private lastPirouetteSec = -999;
   private lastBoopSec = -999;
+  private latestSpinDir: 1 | -1 = 1;
   private roomZeros: Partial<Record<DatabotChannelId, number>> = {};
   private latestChannels: Partial<Record<DatabotChannelId, number>> = {};
   private smoothRgb: [number, number, number] | null = null;
@@ -84,6 +85,7 @@ export class DatabotSensorMapper {
     this.wasAboveTrigger.clear();
     this.lastPirouetteSec = -999;
     this.lastBoopSec = -999;
+    this.latestSpinDir = 1;
     this.latestChannels = {};
     this.smoothRgb = null;
     this.smoothRgbStrength = 0;
@@ -120,6 +122,10 @@ export class DatabotSensorMapper {
           this.roomZeros[ch] = (this.roomZeros[ch] as number) * 0.96 + val * 0.04;
         }
       }
+    }
+
+    if (sample.spinDir === 1 || sample.spinDir === -1) {
+      this.latestSpinDir = sample.spinDir;
     }
 
     if (sample.rgbColor) {
@@ -243,6 +249,7 @@ export class DatabotSensorMapper {
         values,
         normalized,
         triggers,
+        spinDir: this.latestSpinDir,
         ...(includeRgb && this.smoothRgb
           ? {
               rgbColor: [this.smoothRgb[0], this.smoothRgb[1], this.smoothRgb[2]] as [number, number, number],

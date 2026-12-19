@@ -32,6 +32,7 @@ export interface DatabotModulationPacket {
   values: Record<string, number>;
   normalized: Record<string, number>;
   triggers: string[];
+  spinDir?: 1 | -1;
   rgbColor?: [number, number, number];
   rgbStrength?: number;
 }
@@ -142,6 +143,26 @@ export function applyCryptidPreset(
   }));
 }
 
+/**
+ * Full set of onboard Databot V3 hardware keys used across all Cryptid presets.
+ * Streaming all 12 from initial connect lets users toggle any preset or individual
+ * sensor instantly in software without ever disconnecting the BLE link.
+ */
+export const ALL_CRYPTID_HARDWARE_KEYS: ReadonlyArray<DatabotHardwareKey> = [
+  'accl',
+  'gyro',
+  'magneto',
+  'co2',
+  'hum',
+  'ambLight',
+  'pressure',
+  'Ptemp',
+  'UV',
+  'rgbLight',
+  'Ldist',
+  'noise',
+];
+
 export function collectRequiredHardwareKeys(
   bindings: ReadonlyArray<SensorBinding>
 ): DatabotHardwareKey[] {
@@ -152,6 +173,17 @@ export function collectRequiredHardwareKeys(
   }
   if (keys.size === 0) {
     keys.add('accl');
+  }
+  return Array.from(keys).sort();
+}
+
+export function collectStreamingHardwareKeys(
+  bindings: ReadonlyArray<SensorBinding>
+): DatabotHardwareKey[] {
+  const keys = new Set<DatabotHardwareKey>(ALL_CRYPTID_HARDWARE_KEYS);
+  for (const b of bindings) {
+    if (!b.enabled) continue;
+    keys.add(getChannelSpec(b.sensorId).hardwareKey);
   }
   return Array.from(keys).sort();
 }

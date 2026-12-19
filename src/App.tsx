@@ -10,6 +10,7 @@ import { ControlsPanel, type ControlsInputTab } from './components/ControlsPanel
 import {
   applyCryptidPreset,
   collectRequiredHardwareKeys,
+  collectStreamingHardwareKeys,
   createDefaultCryptidBindings,
   type CryptidDatabotPreset,
   type SensorBinding,
@@ -140,15 +141,15 @@ export function App() {
     };
   }, []);
 
-  // Automatically reconfigure physical Databot hardware sensors when bindings change
+  // Keep hardware stream synced only if a user picks an extra sensor outside the initial superset
   useEffect(() => {
     const client = databotClientRef.current;
     if (!client) return;
     const st = client.getState();
-    if (st.mode === 'off' || st.status === 'disconnected') return;
+    if (st.mode === 'off' || st.status !== 'connected') return;
     const keys = collectRequiredHardwareKeys(bindings);
-    void client.reconfigureSensors(keys, getActiveLed(databotLedSync));
-  }, [bindings, databotLedSync, getActiveLed]);
+    void client.reconfigureSensors(keys, getActiveLed(ledSyncRef.current));
+  }, [bindings, getActiveLed]);
 
   // Mount Voice input controller
   useEffect(() => {
@@ -432,14 +433,14 @@ export function App() {
               onConnectBluetooth: (showAll = false) => {
                 setDatabotPaused(false);
                 void databotClientRef.current?.connectBluetooth(
-                  collectRequiredHardwareKeys(bindingsRef.current),
+                  collectStreamingHardwareKeys(bindingsRef.current),
                   { showAllDevices: showAll, led: getActiveLed(ledSyncRef.current) }
                 );
               },
               onReconnectBluetooth: () => {
                 setDatabotPaused(false);
                 void databotClientRef.current?.reconnectBluetooth(
-                  collectRequiredHardwareKeys(bindingsRef.current),
+                  collectStreamingHardwareKeys(bindingsRef.current),
                   getActiveLed(ledSyncRef.current)
                 );
               },

@@ -359,6 +359,8 @@ export interface DatabotSample {
   timestampSec: number;
   raw: Record<string, number>;
   channels: Partial<Record<DatabotChannelId, number>>;
+  /** Direction of integrated Z-axis gyro rotation (+1 = counter-clockwise, -1 = clockwise) */
+  spinDir?: 1 | -1;
   /** Live normalized RGB color [0..1, 0..1, 0..1] when RGB light sensor is active */
   rgbColor?: [number, number, number];
   /** Chromatic vividness 0..1 of the current RGB reading (0 in darkness/pure white) */
@@ -521,6 +523,7 @@ export class DatabotSampleNormalizer {
   normalize(record: RawDatabotRecord, fallbackTimeSec: number): DatabotSample {
     const f = record.fields;
     const channels: Partial<Record<DatabotChannelId, number>> = {};
+    let spinDir: 1 | -1 | undefined;
     let rgbColor: [number, number, number] | undefined;
     let rgbStrength: number | undefined;
 
@@ -600,6 +603,7 @@ export class DatabotSampleNormalizer {
 
       const spinDeg = Math.abs(this.accumulatedSpinDeg);
       channels.spin = spinDeg;
+      spinDir = this.accumulatedSpinDeg < 0 ? -1 : 1;
 
       // Prevent smooth Z-axis spinning (centripetal/wrist motion) from competing with Motion/Shake
       if (
@@ -724,6 +728,7 @@ export class DatabotSampleNormalizer {
       timestampSec: record.timestampSec ?? fallbackTimeSec,
       raw: f,
       channels,
+      spinDir,
       rgbColor,
       rgbStrength,
       batteryPercent: parseBatteryFromFields(f),
@@ -755,12 +760,6 @@ export function buildDatabotConfigJson(options: DatabotConfigOptions): string {
   } else {
     for (const key of uniqueKeys) {
       payload[key] = true;
-      // Cover V2/V3 firmware alias keys safely without bloating packets
-      if (key === 'UV') {
-        payload.uv = true;
-      } else if (key === 'rgbLight') {
-        payload.rgb = true;
-      }
     }
   }
 

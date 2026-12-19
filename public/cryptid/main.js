@@ -622,6 +622,7 @@ let voiceFrame = null;
 let hopTimer = 0;
 let duckTimer = 0;
 let pirouetteTimer = 0;
+let pirouetteDir = 1;
 let smoothEnvLight = 0.45;
 let smoothSnowfall = 0.2;
 let smoothSweat = 0;
@@ -653,11 +654,12 @@ function triggerCryptidDuck() {
   showPhrase('*Duck!* Pressure rise crouch', 2.2);
 }
 
-function triggerCryptidPirouette() {
+function triggerCryptidPirouette(dir = 1) {
+  pirouetteDir = dir < 0 ? -1 : 1;
   pirouetteTimer = 1.35;
   audio.playPirouetteChime();
   burstSnowMotes(new THREE.Vector3(0, 0.1, 0.3), 1.55);
-  showPhrase('360° Gyro Pirouette!', 2.4);
+  showPhrase(pirouetteDir < 0 ? '360° Gyro Pirouette ↻' : '360° Gyro Pirouette ↺', 2.4);
 }
 
 window.addEventListener('message', (ev) => {
@@ -717,7 +719,7 @@ window.addEventListener('message', (ev) => {
           } else if (trig === 'duck') {
             triggerCryptidDuck();
           } else if (trig === 'pirouette') {
-            triggerCryptidPirouette();
+            triggerCryptidPirouette(ev.data.spinDir === -1 ? -1 : 1);
           }
         }
       }
@@ -1048,9 +1050,9 @@ function animate(now) {
   if (pirouetteTimer > 0) {
     pirouetteTimer = Math.max(0, pirouetteTimer - dt);
     const u = 1 - pirouetteTimer / 1.35;
-    // Graceful cubic ease-in-out full 360° ballet twirl
+    // Graceful cubic ease-in-out full 360° ballet twirl matching physical rotation direction
     const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    yeti.root.rotation.y = eased * Math.PI * 2;
+    yeti.root.rotation.y = pirouetteDir * eased * Math.PI * 2;
     spinFlare = Math.sin(u * Math.PI);
   } else {
     yeti.root.rotation.y = 0;

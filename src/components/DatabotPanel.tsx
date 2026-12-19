@@ -203,14 +203,26 @@ export function DatabotPanel({
               <strong className="text-[var(--text)]">Simulate</strong> to preview all sensors now.
             </p>
           ) : (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => onConnectBluetooth(true)}
-              className="self-start text-[10.5px] text-[var(--muted)] hover:text-[var(--text)] underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
-            >
-              My DATABOT isn’t listed (show all BLE devices)
-            </button>
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onConnectBluetooth(true)}
+                className="text-[10.5px] text-[var(--muted)] hover:text-[var(--text)] underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+              >
+                My DATABOT isn’t listed (show all BLE)
+              </button>
+              {isBle && clientState.deviceName && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onConnectBluetooth(false)}
+                  className="text-[10.5px] text-[var(--accent)] hover:opacity-85 underline underline-offset-2 cursor-pointer bg-transparent border-0 p-0"
+                >
+                  Fresh scan
+                </button>
+              )}
+            </div>
           )}
         </div>
       ) : (
