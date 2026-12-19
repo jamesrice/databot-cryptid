@@ -1,4 +1,4 @@
-import { SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createVoiceInput,
@@ -7,6 +7,7 @@ import {
   type VoiceInputState,
 } from './audio/voiceInput';
 import { ControlsPanel, type ControlsInputTab } from './components/ControlsPanel';
+import { TestingGuideModal } from './components/TestingGuideModal';
 import {
   applyCryptidPreset,
   collectRequiredHardwareKeys,
@@ -37,6 +38,7 @@ export function App() {
   const [coat, setCoat] = useState<CryptidCoat>('yeti');
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ControlsInputTab>('databot');
   const [veilVisible, setVeilVisible] = useState(true);
@@ -199,10 +201,14 @@ export function App() {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  // Esc closes open drawers
+  // Esc closes open modals and drawers
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (guideOpen) {
+          setGuideOpen(false);
+          return;
+        }
         setControlsOpen(false);
         if (optionsOpen) {
           iframeRef.current?.contentWindow?.postMessage(
@@ -214,7 +220,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [optionsOpen]);
+  }, [guideOpen, optionsOpen]);
 
   const isWide = () => typeof window !== 'undefined' && window.innerWidth >= 1080;
 
@@ -295,26 +301,26 @@ export function App() {
       {/* Top-Left Branded HUD: DATABOT Logo · Yeti/Bigfoot · Options · Audio */}
       <aside
         aria-label="DATABOT Cryptid navigation and options"
-        className="fixed db-hud-top-left z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-116px)] sm:max-w-[calc(100vw-164px)] pointer-events-none"
+        className="fixed db-hud-top-left z-30 flex flex-col items-start gap-2 max-w-[calc(100vw-108px)] sm:max-w-[calc(100vw-164px)] pointer-events-none"
       >
-        <div className="db-glass pointer-events-auto flex items-center gap-1 p-1 rounded-xl">
+        <div className="db-glass pointer-events-auto flex items-center gap-0.5 sm:gap-1 p-1 rounded-xl">
           <a
             href="https://databot.us.com"
             target="_blank"
             rel="noopener noreferrer"
             title="Visit databot.us.com"
             aria-label="DATABOT home"
-            className="inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded-lg hover:bg-white/6 transition-colors shrink-0"
+            className="inline-flex items-center px-1 sm:px-2 py-0.5 rounded-lg hover:bg-white/6 transition-colors shrink-0"
           >
             <img
               src="/databot-logo-light.png"
               alt="DATABOT"
-              className="h-5 sm:h-[22px] w-auto block"
+              className="h-4 sm:h-[22px] w-auto block"
               draggable={false}
             />
           </a>
 
-          <div className="w-px h-4 bg-white/15 mx-0.5 shrink-0" aria-hidden="true" />
+          <div className="w-px h-4 bg-white/15 mx-0.5 shrink-0 hidden sm:block" aria-hidden="true" />
 
           {/* Direct Yeti / Bigfoot Switcher */}
           <div
@@ -326,7 +332,7 @@ export function App() {
               type="button"
               onClick={() => handleSelectCoat('yeti')}
               aria-pressed={coat === 'yeti'}
-              className={`px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                 coat === 'yeti'
                   ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                   : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -338,7 +344,7 @@ export function App() {
               type="button"
               onClick={() => handleSelectCoat('bigfoot')}
               aria-pressed={coat === 'bigfoot'}
-              className={`px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              className={`px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                 coat === 'bigfoot'
                   ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
                   : 'text-[var(--muted)] hover:text-[var(--text)]'
@@ -352,11 +358,36 @@ export function App() {
 
           <button
             type="button"
+            onClick={() => {
+              if (optionsOpen) {
+                iframeRef.current?.contentWindow?.postMessage(
+                  { type: 'lc:toggle-controls' },
+                  window.location.origin
+                );
+              }
+              setGuideOpen(true);
+            }}
+            aria-haspopup="dialog"
+            aria-expanded={guideOpen}
+            aria-label="Open Student Testing Guide"
+            title="Student Testing Guide"
+            className={`inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              guideOpen
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/6'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+            <span className="hidden sm:inline">Guide</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleToggleOptions}
             aria-expanded={optionsOpen}
             aria-label="Cryptid actions and mood"
             title="Actions & Mood"
-            className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               optionsOpen
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                 : 'text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/6'
@@ -366,7 +397,7 @@ export function App() {
             <span>Actions</span>
           </button>
 
-          <div className="w-px h-4 bg-white/15 mx-0.5 shrink-0" aria-hidden="true" />
+          <div className="w-px h-4 bg-white/15 mx-0.5 shrink-0 hidden sm:block" aria-hidden="true" />
 
           <button
             type="button"
@@ -400,7 +431,7 @@ export function App() {
             onClick={handleToggleControls}
             aria-expanded={controlsOpen}
             aria-controls="databot-controls-drawer"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
               controlsOpen
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                 : activeInputs > 0
@@ -484,6 +515,16 @@ export function App() {
           />
         )}
       </aside>
+
+      {/* Full-Width Student Sensor Testing Guide Modal */}
+      <TestingGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onOpenSensors={() => {
+          setActiveTab('databot');
+          setControlsOpen(true);
+        }}
+      />
 
       {/* Entrance veil & BLE 2s settle breath */}
       <div
